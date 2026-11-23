@@ -17,7 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from . import jobs_api, leads_api, slack
+from . import jobs_api, leads_api, recruiters_api, slack
 from .config import API_BEARER_TOKEN, VERSION
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -79,6 +79,12 @@ class LeadReviewRequest(BaseModel):
 
 class OutreachRequest(BaseModel):
     limit: int | None = Field(None)
+
+
+class RecruiterRunRequest(BaseModel):
+    limit: int | None = Field(None, description="Cap jobs searched and contacts drafted.")
+    find_only: bool = Field(False, description="Only look up recruiters; no drafting.")
+    draft_only: bool = Field(False, description="Only draft emails for contacts already found.")
 
 
 # ---------------------------------------------------------------------------
@@ -163,6 +169,24 @@ def leads_outreach_status() -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Job-seeker recruiter outreach: find recruiters for jobs you applied to, draft
+# a 3-email sequence, and let n8n send it through Gmail with a follow-up timer.
+# See docs/RECRUITER-OUTREACH.md.
+# ---------------------------------------------------------------------------
+
+@app.post("/recruiters/run", dependencies=[Depends(require_bearer)])
+def recruiters_run(req: RecruiterRunRequest) -> dict:
+    log.info("POST /recruiters/run limit=%s find_only=%s draft_only=%s",
+             req.limit, req.find_only, req.draft_only)
+    try:
+        return recruiters_api.run(limit=req.limit, find_only=req.find_only,
+                                  draft_only=req.draft_only)
+    except recruiters_api.RunInProgress as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail={"error": "run_in_progress", "message": str(e)})
+
+
+# ---------------------------------------------------------------------------
 # Jobs UI
 # ---------------------------------------------------------------------------
 # All /jobs/api/* endpoints are defined on jobs_api.router and are bearer-gated
@@ -170,6 +194,7 @@ def leads_outreach_status() -> dict:
 
 app.include_router(jobs_api.router, dependencies=[Depends(require_bearer)])
 app.include_router(leads_api.router, dependencies=[Depends(require_bearer)])
+app.include_router(recruiters_api.router, dependencies=[Depends(require_bearer)])
 
 
 @app.get("/jobs/ui", include_in_schema=False)
@@ -190,4 +215,14 @@ def leads_ui() -> FileResponse:
     html_path = STATIC_DIR / "leads_ui.html"
     if not html_path.is_file():
         raise HTTPException(status_code=500, detail="leads_ui.html not found")
+    return FileResponse(str(html_path), media_type="text/html")
+
+
+@app.get("/recruiters/ui", include_in_schema=False)
+def recruiters_ui() -> FileResponse:
+    """Review and approve recruiter emails before n8n sends them. Same
+    client-side token gating as /jobs/ui."""
+    html_path = STATIC_DIR / "recruiters_ui.html"
+    if not html_path.is_file():
+        raise HTTPException(status_code=500, detail="recruiters_ui.html not found")
     return FileResponse(str(html_path), media_type="text/html")
