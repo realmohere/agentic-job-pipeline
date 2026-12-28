@@ -42,7 +42,7 @@ import profile_config
 import recruiter_repo
 from recruiter_logic import (DEFAULT_PATTERN, RECRUITER_TITLE_RE, domain_from_url,
                              guess_email, is_company_domain, is_valid_email,
-                             parse_search_title)
+                             lint_draft, parse_search_title)
 
 HUNTER_API_KEY = os.environ.get("HUNTER_API_KEY", "").strip()
 SERPER_API_KEY = os.environ.get("SERPER_API_KEY", "").strip()
@@ -229,6 +229,11 @@ def run_find(limit: int | None) -> dict:
 # Draft
 # ---------------------------------------------------------------------------
 
+def _banned_phrases() -> list[str]:
+    return [str(b) for b in
+            (profile_config.style_cfg(profile_config.load_profile()).get("banned_phrases") or [])]
+
+
 def _writer_system() -> str:
     profile = profile_config.load_profile()
     digest = profile_config.load_digest()
@@ -241,7 +246,8 @@ company where {name} has applied (or is about to apply) for a specific role.
 {name}'s background (the ONLY facts you may claim about them):
 {digest}
 
-Write a three-email sequence:
+Write a three-email sequence in English. Word counts below do not include
+the signature block.
 1. "body": the first email, 70 to 120 words. Greet the recruiter by first name.
    Say which role {name} applied for. Give one or two concrete, relevant
    reasons they fit, taken from the background above and matched to the job
@@ -255,6 +261,12 @@ Write a three-email sequence:
 
 Hard rules:
 - Never invent experience, numbers, employers, or credentials.
+- If the background marks something as OPEN or unconfirmed, do not state it
+  (no dates, no claims); follow any wording hint given next to it.
+- Do not paste the background's wording verbatim; write it naturally.
+- Do not give the candidate lessons, opinions or feelings the background does
+  not state (no "I learned that...", "I believe..."). Stick to what they did.
+- No time-of-year remarks ("I know January is busy").
 - Plain, warm, confident peer voice. No "I hope this email finds you well".
 - No em dashes. No exclamation marks in the subject.
 - Never use: {", ".join(map(str, banned)) or "corporate buzzwords"}.
@@ -304,6 +316,7 @@ def run_draft(limit: int | None) -> dict:
     key = os.environ.get("ANTHROPIC_JOB_KEY") or os.environ["ANTHROPIC_API_KEY"]
     client = anthropic.Anthropic(api_key=key)
     system = _writer_system()
+    signature = profile_config.contact_block(profile_config.load_profile())
     drafted, approved, failures = 0, 0, []
     for c in queue:
         try:
@@ -313,10 +326,13 @@ def run_draft(limit: int | None) -> dict:
             text = next((b.text for b in msg.content
                          if getattr(b, "type", "") == "text" and b.text), None)
             d = parse_draft(text or "")
-            auto = should_auto_approve(c)
+            warnings = lint_draft(d, banned=_banned_phrases(), signature=signature)
+            auto = should_auto_approve(c) and not warnings
             recruiter_repo.save_draft(c["contact_id"], subject=d["subject"], body=d["body"],
                                       followup_1=d["followup_1"], followup_2=d["followup_2"],
                                       approve=auto)
+            if warnings:
+                recruiter_repo.record_error(c["contact_id"], "check before approving: " + "; ".join(warnings))
             drafted += 1
             approved += int(auto)
         except Exception as e:  # noqa: BLE001

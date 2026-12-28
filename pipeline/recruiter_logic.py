@@ -257,3 +257,48 @@ def classify_thread(thread: dict, *, own_addresses: Iterable[str],
             continue
         result = {"outcome": "replied", "at": at, "from": frm}
     return result
+
+
+# ---------------------------------------------------------------------------
+# Draft checks (flag, never block)
+# ---------------------------------------------------------------------------
+
+_WORD_LIMITS = {"body": (60, 140), "followup_1": (30, 85), "followup_2": (20, 65)}
+_OPEN_LEAK_RE = re.compile(r"\b(OPEN|TODO|YOUR_[A-Z_]+|DRAFT)\b")
+_FILLER_RE = re.compile(r"hope (this|you).{0,20}(finds|well)|i am writing to", re.IGNORECASE)
+
+
+def word_count(text: str) -> int:
+    return len(re.findall(r"[\w'’-]+", text or ""))
+
+
+def lint_draft(d: dict, *, banned: Iterable[str] = (), signature: str = "") -> list[str]:
+    """Return human-readable warnings for a drafted sequence. An empty list
+    means nothing looked off. Warnings are shown in the review screen and stop
+    auto-approval; they never block a human from approving."""
+    out: list[str] = []
+    if len(d.get("subject", "")) > 60:
+        out.append("subject is over 60 characters")
+    if "!" in d.get("subject", ""):
+        out.append("subject has an exclamation mark")
+    for key, (lo, hi) in _WORD_LIMITS.items():
+        text = d.get(key, "") or ""
+        if not text.strip():
+            continue
+        body = text.split(signature.splitlines()[0])[0] if signature else text
+        n = word_count(body)
+        if n < lo or n > hi:
+            out.append(f"{key.replace('_', ' ')} is {n} words")
+    whole = " ".join(str(d.get(k, "")) for k in ("subject", "body", "followup_1", "followup_2"))
+    if "\u2014" in whole:
+        out.append("contains an em dash")
+    low = whole.lower()
+    for b in banned:
+        if b and re.search(r"\b" + re.escape(str(b).lower()) + r"\b", low):
+            out.append(f"uses the banned phrase '{b}'")
+    m = _OPEN_LEAK_RE.search(whole)
+    if m:
+        out.append(f"contains placeholder text '{m.group(0)}'")
+    if _FILLER_RE.search(whole):
+        out.append("uses a stock opening line")
+    return out

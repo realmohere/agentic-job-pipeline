@@ -95,3 +95,21 @@ def test_classify_thread_outcomes():
     draft = {"messages": [_m("m3", "jane@acme.com", labels=["DRAFT"])]}
     assert classify_thread(draft, own_addresses=own, sent_message_ids=ours)["outcome"] == "none"
     assert classify_thread({}, own_addresses=own, sent_message_ids=ours)["outcome"] == "none"
+
+
+def test_lint_draft_flags_problems_but_passes_clean_drafts():
+    from recruiter_logic import lint_draft
+    sig = "Alex Example\nChicago, IL\nalex@example.com"
+    words = " ".join(["word"] * 90)
+    clean = {"subject": "Platform Engineer application",
+             "body": f"Hi Jane,\n\n{words}\n\n{sig}",
+             "followup_1": "Hi Jane, " + " ".join(["nudge"] * 50) + "\n\n" + sig,
+             "followup_2": "Hi Jane, " + " ".join(["bye"] * 35) + "\n\n" + sig}
+    assert lint_draft(clean, banned=["synergy"], signature=sig) == []
+
+    bad = dict(clean, subject="A very long subject line that keeps going and going and going!",
+               body="I hope this email finds you well \u2014 synergy. YOUR_GMAIL_ADDRESS")
+    w = " | ".join(lint_draft(bad, banned=["synergy"], signature=sig))
+    for expected in ("over 60 characters", "exclamation", "body is", "em dash",
+                     "'synergy'", "placeholder", "stock opening"):
+        assert expected in w, expected

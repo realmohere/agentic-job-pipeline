@@ -82,6 +82,8 @@ If no recruiter is found for a job, a *skipped* row appears for it. Type in a na
 - An address that replied, bounced, or was opted out is never emailed again, for any job.
 - The same recruiter is not cold-emailed about a second job within 30 days.
 - Claimed emails are leased for 2 hours, so overlapping runs never double-send and a failed send retries later.
+- Every draft is checked automatically (length, em dashes, banned phrases, stock openers, leftover placeholder text such as `YOUR_GMAIL_ADDRESS`). Warnings show on the card in `/recruiters/ui` and stop auto-approval; you can still approve by hand.
+- The writer may not state anything your `profile.md` marks as OPEN or unconfirmed, and may not invent lessons or opinions for you.
 - At most two follow-ups; the last one says you will not follow up again. Empty a follow-up in the UI to send fewer.
 
 ## Tests
