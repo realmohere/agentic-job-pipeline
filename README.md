@@ -66,16 +66,21 @@ Then import the workflows from [n8n/](n8n/) into your n8n instance, create the f
 
 ![Slack digest](https://raw.githubusercontent.com/Mfrostbutter/agentic-job-pipeline/main/docs/screenshots/slack-digest.png)
 
+## Recruiter outreach and follow-ups (job seeker)
+
+Mark a job **Applied** and the pipeline finds up to two recruiters at that company, drafts a short first email plus two follow-ups grounded in your profile, and (after you approve them at `/recruiters/ui`) sends them from your Gmail through n8n. Follow-ups go out in the same thread after 5 and 7 days unless the recruiter replies; a reply stops everything for that job and moves it to *Heard Back*. Nothing is ever sent through LinkedIn. Setup: [docs/RECRUITER-OUTREACH.md](docs/RECRUITER-OUTREACH.md).
+
 ## Repo layout
 
 | Path | What it is |
 |---|---|
-| `app/` | FastAPI service: bearer-gated API + single-file web UIs (`/jobs/ui` job triage, `/leads/ui` recruiter leads) |
-| `pipeline/` | The agents and data layer. Job mode: `review_new_jobs.py`, `build_packages.py`, `jobs_repo.py`. Recruiter mode: `review_leads.py`, `outreach_packages.py`, `leads_repo.py`. Plus `seen_jobs_db.py`, `render_resume.py` |
+| `app/` | FastAPI service: bearer-gated API + single-file web UIs (`/jobs/ui` job triage, `/leads/ui` recruiter leads, `/recruiters/ui` outreach approvals) |
+| `pipeline/` | The agents and data layer. Job mode: `review_new_jobs.py`, `build_packages.py`, `jobs_repo.py`. Recruiter mode: `review_leads.py`, `outreach_packages.py`, `leads_repo.py`. Job-seeker outreach: `recruiter_outreach.py`, `recruiter_repo.py`, `recruiter_logic.py`. Plus `seen_jobs_db.py`, `render_resume.py` |
 | `profile/` | YOUR search config, background digest, and resume/desk templates (examples ship; real files are gitignored) |
-| `n8n/` | Workflow exports (scheduled + custom-form job scrape, plus the recruiter aging-listings scan), sanitized and import-ready |
+| `n8n/` | Workflow exports (scheduled + custom-form job scrape, the recruiter aging-listings scan, and the Gmail outreach sequence), sanitized and import-ready |
 | `form/` | Standalone forms: `index.html` (job scrape) and `recruiter.html` (aging-listings lead scan) |
-| `schema.sql` | Postgres schema: `jobs` + `seen_jobs` (job mode) and `leads` + `seen_leads` (recruiter mode) |
+| `schema.sql` | Postgres schema: `jobs` + `seen_jobs` (job mode), `leads` + `seen_leads` (recruiter mode), `recruiter_contacts` + `recruiter_sends` (outreach) |
+| `tests/` | `pytest tests/` for the outreach rules; set `RECRUITER_PG_TESTS=1` to also run the end-to-end flow against a throwaway Postgres |
 | `docs/` | Setup walkthrough, recruiter mode, screenshots |
 
 ## The dual-use idea
@@ -95,6 +100,7 @@ The engine does not care what it is hunting. `profile.yaml` defines the rubric, 
 - Safe mode ships ON in the scheduled workflow config (3 queries, 10 results) until you flip it
 - Build lock: only one package build at a time, so overlapping triggers cannot double-bill
 - The service refuses all requests if no bearer token is configured
+- Outreach: every email waits for your approval by default, a daily send cap, sends spaced 30s apart, never the same recruiter twice in 30 days, and a recruiter who replied, bounced, or opted out is never emailed again
 
 ## License
 
