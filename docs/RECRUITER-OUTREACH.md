@@ -57,9 +57,12 @@ The writer signs every email with the contact block from `profile/profile.yaml` 
 2. Credentials:
    - **Job Pipeline API Bearer** (Header Auth, `Authorization: Bearer <API_BEARER_TOKEN>`), the same one the other workflows use.
    - **Gmail account** (Gmail OAuth2). Create it in n8n with the Google account you send from. n8n's docs: [Google OAuth2 credentials](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-single-service/).
-3. If the app is not at `http://localhost:8094` from n8n's point of view, set `REVIEW_API_URL` in n8n's environment (same as the other workflows).
-4. Optional: `SLACK_WEBHOOK_URL` in n8n's environment pings you when a recruiter replies.
-5. Activate the workflow.
+3. Open the **Config** and **Reply Config** nodes and set `apiUrl` to where the app is reachable from n8n (default `http://localhost:8094`; with n8n in Docker it is often `http://host.docker.internal:8094`). Optionally set `slackWebhookUrl` in **Reply Config** for a ping when a recruiter replies.
+4. Activate the workflow.
+
+These settings live in Config nodes rather than environment variables because n8n 2.x blocks `$env` inside nodes by default (`N8N_BLOCK_ENV_ACCESS_IN_NODE=true`). The other workflows in `n8n/` still read `$env.REVIEW_API_URL`; on n8n 2.x either set `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` or edit their URLs.
+
+Tested on n8n 2.50 (Node 24): the workflow imports cleanly, and both legs were run end to end against this app and Postgres with a stand-in Gmail server (first email, threaded follow-up, failed send, reply detection, Slack alert).
 
 The Gmail nodes are plain HTTP Request nodes calling the Gmail API with your Gmail credential, so the app builds the exact message (threading headers included) and n8n holds the only Gmail token.
 

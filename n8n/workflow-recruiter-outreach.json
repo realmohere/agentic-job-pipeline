@@ -24,7 +24,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.REVIEW_API_URL || 'http://localhost:8094') + '/recruiters/run' }}",
+        "url": "={{ $('Config').first().json.apiUrl.replace(/\\/+$/, '') + '/recruiters/run' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -45,7 +45,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        220,
+        440,
         0
       ],
       "credentials": {
@@ -58,7 +58,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.REVIEW_API_URL || 'http://localhost:8094') + '/recruiters/api/outbox' }}",
+        "url": "={{ $('Config').first().json.apiUrl.replace(/\\/+$/, '') + '/recruiters/api/outbox' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -78,7 +78,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        440,
+        660,
         0
       ],
       "credentials": {
@@ -97,7 +97,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
+        880,
         0
       ]
     },
@@ -131,7 +131,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        880,
+        1100,
         0
       ],
       "credentials": {
@@ -169,7 +169,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1100,
+        1320,
         0
       ]
     },
@@ -193,7 +193,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1540,
         -100
       ],
       "credentials": {
@@ -206,7 +206,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.REVIEW_API_URL || 'http://localhost:8094') + '/recruiters/api/contacts/' + $('Split Outbox').item.json.contact_id + '/sent' }}",
+        "url": "={{ $('Config').first().json.apiUrl.replace(/\\/+$/, '') + '/recruiters/api/contacts/' + $('Split Outbox').item.json.contact_id + '/sent' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -226,7 +226,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1540,
+        1760,
         -100
       ],
       "credentials": {
@@ -239,7 +239,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.REVIEW_API_URL || 'http://localhost:8094') + '/recruiters/api/contacts/' + $('Split Outbox').item.json.contact_id + '/send-failed' }}",
+        "url": "={{ $('Config').first().json.apiUrl.replace(/\\/+$/, '') + '/recruiters/api/contacts/' + $('Split Outbox').item.json.contact_id + '/send-failed' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -259,7 +259,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1540,
         120
       ],
       "credentials": {
@@ -292,7 +292,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.REVIEW_API_URL || 'http://localhost:8094') + '/recruiters/api/awaiting-reply' }}",
+        "url": "={{ $('Reply Config').first().json.apiUrl.replace(/\\/+$/, '') + '/recruiters/api/awaiting-reply' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -309,7 +309,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        220,
+        440,
         400
       ],
       "credentials": {
@@ -328,7 +328,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
+        660,
         400
       ]
     },
@@ -358,7 +358,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
+        880,
         400
       ],
       "credentials": {
@@ -371,7 +371,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.REVIEW_API_URL || 'http://localhost:8094') + '/recruiters/api/contacts/' + $('Split Threads').item.json.contact_id + '/thread' }}",
+        "url": "={{ $('Reply Config').first().json.apiUrl.replace(/\\/+$/, '') + '/recruiters/api/contacts/' + $('Split Threads').item.json.contact_id + '/thread' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -391,7 +391,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        880,
+        1100,
         400
       ],
       "credentials": {
@@ -403,14 +403,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// Slack ping for new replies (skipped when SLACK_WEBHOOK_URL is unset).\nconst replied = $input.all().filter(i => i.json.outcome === 'replied');\nconst url = $env.SLACK_WEBHOOK_URL || '';\nif (!replied.length || !url) return [];\nconst lines = replied.map(i => `\u2022 ${i.json.from} replied (contact ${i.json.contact_id})`);\nreturn [{ json: { url, text: `:incoming_envelope: Recruiter replies:\\n${lines.join('\\n')}\\nOpen /recruiters/ui to see them.` } }];"
+        "jsCode": "// Slack ping for new replies (skipped when slackWebhookUrl in Reply Config is empty).\nconst replied = $input.all().filter(i => i.json.outcome === 'replied');\nconst url = $('Reply Config').first().json.slackWebhookUrl || '';\nif (!replied.length || !url) return [];\nconst lines = replied.map(i => `\u2022 ${i.json.from} replied (contact ${i.json.contact_id})`);\nreturn [{ json: { url, text: `:incoming_envelope: Recruiter replies:\\n${lines.join('\\n')}\\nOpen /recruiters/ui to see them.` } }];"
       },
       "id": "73cef015-690f-44a6-89d2-609adfab3ac8",
       "name": "Build Reply Alert",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1320,
         400
       ]
     },
@@ -435,16 +435,16 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1540,
         400
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "content": "## Recruiter outreach (job seeker)\n\n**Weekdays 9:30**: looks up recruiters for jobs you marked *Applied*, drafts emails, then sends every email that is due: approved first emails and follow-ups whose timer is up. Sends are spaced 30s apart and capped by `DAILY_SEND_LIMIT`.\n\n**Every 3 hours**: reads each open Gmail thread. A reply stops the follow-ups (and marks the job *Heard Back*); a bounce stops that address.\n\nCredentials: **Job Pipeline API Bearer** (Header Auth) and **Gmail account** (Gmail OAuth2). No LinkedIn messages are ever sent.",
+        "content": "## Recruiter outreach (job seeker)\n\n**Weekdays 9:30**: looks up recruiters for jobs you marked *Applied*, drafts emails, then sends every email that is due: approved first emails and follow-ups whose timer is up. Sends are spaced 30s apart and capped by `DAILY_SEND_LIMIT`.\n\n**Every 3 hours**: reads each open Gmail thread. A reply stops the follow-ups (and marks the job *Heard Back*); a bounce stops that address.\n\nCredentials: **Job Pipeline API Bearer** (Header Auth) and **Gmail account** (Gmail OAuth2). No LinkedIn messages are ever sent.\n\nSet `apiUrl` (and optional `slackWebhookUrl`) in the **Config** and **Reply Config** nodes.",
         "width": 620,
-        "height": 330
+        "height": 370
       },
       "id": "8a7bf035-2360-4af3-ae50-236d89d57356",
       "name": "Sticky Note",
@@ -454,6 +454,32 @@
         -40,
         -380
       ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== RECRUITER OUTREACH CONFIG =====\n// Edit these two values. n8n 2.x blocks environment-variable access in nodes\n// by default, so the settings live here instead of in env vars.\nreturn [{ json: {\n  // Where the job-pipeline app is reachable FROM n8n.\n  apiUrl: 'http://localhost:8094',\n  // Optional Slack incoming-webhook URL for reply alerts ('' = off).\n  slackWebhookUrl: '',\n} }];"
+      },
+      "id": "bccebe2d-3b77-42c1-b8c1-aadd29224cda",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== RECRUITER OUTREACH CONFIG =====\n// Edit these two values. n8n 2.x blocks environment-variable access in nodes\n// by default, so the settings live here instead of in env vars.\nreturn [{ json: {\n  // Where the job-pipeline app is reachable FROM n8n.\n  apiUrl: 'http://localhost:8094',\n  // Optional Slack incoming-webhook URL for reply alerts ('' = off).\n  slackWebhookUrl: '',\n} }];"
+      },
+      "id": "1faa81fe-65f7-4954-a0b5-a0d3537d6231",
+      "name": "Reply Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        400
+      ]
     }
   ],
   "connections": {
@@ -461,7 +487,7 @@
       "main": [
         [
           {
-            "node": "Find Recruiters + Draft",
+            "node": "Config",
             "type": "main",
             "index": 0
           }
@@ -545,7 +571,7 @@
       "main": [
         [
           {
-            "node": "Get Awaiting Reply",
+            "node": "Reply Config",
             "type": "main",
             "index": 0
           }
@@ -601,6 +627,28 @@
         [
           {
             "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Find Recruiters + Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply Config": {
+      "main": [
+        [
+          {
+            "node": "Get Awaiting Reply",
             "type": "main",
             "index": 0
           }
